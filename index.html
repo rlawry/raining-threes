@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Raining 3s</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #0f1220;
+    color: #fff;
+    font-family: monospace;
+  }
+  canvas { display:block; }
+  .label {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #9aa4ff;
+    font-size: 18px;
+  }
+</style>
+</head>
+<body>
+<div class="label">Move your cursor to poke the raining 3s and basketballs</div>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+
+window.addEventListener('resize', ()=>{
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+});
+
+// Start with mouse inactive so objects don't react to (0,0)
+const mouse = {x:0,y:0,r:80,active:false};
+
+window.addEventListener('mousemove', e=>{
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+  mouse.active = true;
+});
+
+let centerThreeSize = 10;
+
+function getCenter(){
+  return {x:w/2,y:h/2};
+}
+
+class FallingObject {
+  constructor(symbol){
+    this.symbol = symbol;
+    this.reset(true);
+  }
+
+  reset(top=false){
+    this.x = Math.random()*w;
+    this.y = top ? Math.random()*-h : Math.random()*h;
+
+    this.vy = 1 + Math.random()*2.5;
+    this.vx = (Math.random()-.5)*0.5;
+
+    this.size = 24 + Math.random()*30;
+
+    this.angle = Math.random()*Math.PI*2;
+    this.spin = 0;
+
+    this.hue = 230;
+    this.color = `hsl(${this.hue},80%,70%)`;
+
+    this.interacted = false;
+  }
+
+  update(){
+
+    const center = getCenter();
+
+    const dxC = this.x - center.x;
+    const dyC = this.y - center.y;
+    const distCenter = Math.sqrt(dxC*dxC + dyC*dyC) || 0.0001;
+
+    const centerRadius = centerThreeSize * 0.55;
+
+    if(distCenter < centerRadius){
+
+      const nx = dxC / distCenter;
+      const ny = dyC / distCenter;
+
+      this.x = center.x + nx * centerRadius;
+      this.y = center.y + ny * centerRadius;
+
+      const bounce = 2.5;
+
+      this.vx += nx * bounce;
+      this.vy += ny * bounce;
+
+      this.spin += (Math.random()-0.5)*0.2;
+    }
+
+    // Cursor interaction only after user actually moves the mouse
+    if(mouse.active){
+
+      const dx = this.x - mouse.x;
+      const dy = this.y - mouse.y;
+      const dist = Math.sqrt(dx*dx + dy*dy) || 0.0001;
+
+      if(dist < mouse.r){
+
+        const force = (mouse.r - dist) / mouse.r;
+
+        this.vx += (dx/dist) * force * 2.5;
+        this.vy += (dy/dist) * force * 2.5;
+
+        if(!this.interacted){
+
+          this.interacted = true;
+
+          this.spin = (Math.random()*0.35 + 0.05) * (Math.random()<0.5?-1:1);
+
+          if(this.symbol === '3'){
+
+            this.hue = Math.floor(Math.random()*360);
+            this.color = `hsl(${this.hue},90%,65%)`;
+
+            centerThreeSize += 0.6;
+          }
+        }
+      }
+    }
+
+    this.vy += 0.02;
+
+    this.x += this.vx;
+    this.y += this.vy;
+
+    this.vx *= 0.99;
+
+    this.angle += this.spin;
+
+    if(this.y > h + 60) this.reset(true);
+
+    if(this.x < -60) this.x = w + 60;
+    if(this.x > w + 60) this.x = -60;
+  }
+
+  draw(){
+
+    ctx.save();
+
+    ctx.translate(this.x,this.y);
+    ctx.rotate(this.angle);
+
+    ctx.font = this.size + 'px monospace';
+
+    if(this.symbol === '3'){
+
+      ctx.fillStyle = this.color;
+      ctx.fillText('3',-this.size*0.3,this.size*0.3);
+
+    } else {
+
+      ctx.fillText('🏀',-this.size*0.4,this.size*0.3);
+
+    }
+
+    ctx.restore();
+  }
+}
+
+const objects = [];
+
+for(let i=0;i<100;i++) objects.push(new FallingObject('3'));
+for(let i=0;i<25;i++) objects.push(new FallingObject('🏀'));
+
+function drawCenterThree(){
+
+  ctx.save();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = centerThreeSize + 'px monospace';
+
+  ctx.fillStyle = '#ffffff';
+
+  ctx.fillText('3', w/2, h/2);
+
+  ctx.restore();
+}
+
+function loop(){
+
+  ctx.fillStyle = 'rgba(15,18,32,0.25)';
+  ctx.fillRect(0,0,w,h);
+
+  objects.forEach(o=>{
+    o.update();
+    o.draw();
+  });
+
+  drawCenterThree();
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
